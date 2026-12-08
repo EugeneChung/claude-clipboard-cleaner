@@ -9,7 +9,7 @@ import Foundation
 ///   Path C: Neither A nor B, but a box-drawing table is present → convert the
 ///           tables only and leave every other line exactly as copied
 /// Paths A and B strip first, then convert box tables, then unwrap paragraphs.
-/// Box tables become one bullet line per data row (see `convertBoxTables`).
+/// Box tables become aligned markdown pipe tables (see `convertBoxTables`).
 func cleanClaudeOutput(_ text: String) -> String? {
     let lines = text.components(separatedBy: "\n")
     guard lines.count >= 3 else { return nil }
@@ -87,14 +87,17 @@ func parseBoxLine(_ line: String) -> BoxLine? {
     return nil
 }
 
-/// Convert box-drawing tables outside ``` fences into one bullet per data row:
-///   `• {first cell}: {header2} {cell2}, {header3} {cell3}, ...`
+/// Convert box-drawing tables outside ``` fences back into markdown pipe tables
+/// whose columns are padded to the same display width:
+///   `| 기간     | 서울 |`
+///   `|----------|------|`
+///   `| 1일 미만 | 2.10 |`
 /// A table is a maximal run of consecutive border/row lines. It is converted
 /// only when every row has the same cell count (≥2), the run has a border line,
 /// and every border has one junction (┬ ┼ ┴) per column gap. Single-column
 /// frames and two-pane frames such as the Claude Code welcome box stay as-is.
 /// Returns the new lines and the indices of lines that belong to a table
-/// (generated bullets and unconverted box lines); unwrapping never joins
+/// (generated pipe lines and unconverted box lines); unwrapping never joins
 /// another line onto them.
 func convertBoxTables(_ lines: [String]) -> (lines: [String], tableLines: Set<Int>) {
     var out: [String] = []
@@ -121,7 +124,7 @@ func convertBoxTables(_ lines: [String]) -> (lines: [String], tableLines: Set<In
         }
 
         let indent = String(line.prefix { $0 == " " || $0 == "\t" })
-        let converted = tableBullets(run)?.map { indent + $0 } ?? Array(lines[i..<j])
+        let converted = pipeTable(run)?.map { indent + $0 } ?? Array(lines[i..<j])
         for l in converted {
             tableLines.insert(out.count)
             out.append(l)
@@ -132,8 +135,8 @@ func convertBoxTables(_ lines: [String]) -> (lines: [String], tableLines: Set<In
     return (out, tableLines)
 }
 
-/// Bullet lines for one run of box lines, or nil if the run is not a table.
-func tableBullets(_ run: [BoxLine]) -> [String]? {
+/// Pipe table lines for one run of box lines, or nil if the run is not a table.
+func pipeTable(_ run: [BoxLine]) -> [String]? {
     var columns: Int? = nil
     var hasBorder = false
     var separators = 0
@@ -177,12 +180,13 @@ func tableBullets(_ run: [BoxLine]) -> [String]? {
 
     // Claude Code wraps long cells onto extra │ lines and separates every row
     // with ├. With ≥2 separators, all lines between borders form one row.
-    let rows: [[String]] = separators >= 2
+    let rows: [[String]] = (separators >= 2
         ? dataGroups.map { mergeRowLines($0.rows, columns: n) }
-        : dataGroups.flatMap { $0.rows }
+        : dataGroups.flatMap { $0.rows })
+        .filter { $0.contains { !$0.isEmpty } }
 
-    let bullets = rows.compactMap { formatTableRow($0, header: header) }
-    return bullets.isEmpty ? nil : bullets
+    guard !rows.isEmpty else { return nil }
+    return formatPipeTable(header: header, rows: rows)
 }
 
 /// Join the non-empty fragments of each column with a single space.
@@ -192,21 +196,24 @@ func mergeRowLines(_ rows: [[String]], columns: Int) -> [String] {
     }
 }
 
-/// `• {c1}: {h2} {c2}, {h3} {c3}`; header names are omitted for 2-column
-/// tables and when there is no header. Empty cells are skipped.
-func formatTableRow(_ cells: [String], header: [String]?) -> String? {
-    var parts: [String] = []
-    for c in 1..<cells.count where !cells[c].isEmpty {
-        if cells.count > 2, let name = header?[c], !name.isEmpty {
-            parts.append("\(name) \(cells[c])")
-        } else {
-            parts.append(cells[c])
-        }
+/// `| h1 | h2 |`, a `|----|----|` separator, then `| c1 | c2 |` per row.
+/// Cells are padded to the column's display width (CJK = 2) so the table also
+/// reads as aligned plain text, and `|` inside a cell is escaped as `\|`.
+/// Without a header (copy started mid-table) only the row lines are emitted.
+func formatPipeTable(header: [String]?, rows: [[String]]) -> [String] {
+    let table = ((header.map { [$0] } ?? []) + rows)
+        .map { $0.map { $0.replacingOccurrences(of: "|", with: "\\|") } }
+    let widths = table[0].indices.map { c in max(3, table.map { displayWidth($0[c]) }.max() ?? 0) }
+
+    var lines = table.map { cells in
+        "| " + cells.indices.map { c in
+            cells[c] + String(repeating: " ", count: widths[c] - displayWidth(cells[c]))
+        }.joined(separator: " | ") + " |"
     }
-    let rest = parts.joined(separator: ", ")
-    let first = cells[0]
-    if first.isEmpty { return rest.isEmpty ? nil : "• \(rest)" }
-    return rest.isEmpty ? "• \(first)" : "• \(first): \(rest)"
+    if header != nil {
+        lines.insert("|" + widths.map { String(repeating: "-", count: $0 + 2) }.joined(separator: "|") + "|", at: 1)
+    }
+    return lines
 }
 
 // MARK: - Path A: Trailing Space Padding

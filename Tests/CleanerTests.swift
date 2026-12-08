@@ -627,9 +627,9 @@ group("E2: Some lines unpadded, but enough ratio") {
     if let r = result { check(r.contains("Short"), "unpadded line preserved") }
 }
 
-// MARK: - Box Tables → Bullet Lines
+// MARK: - Box Tables → Markdown Pipe Tables
 
-group("T1: Claude Code table — one bullet per row with header names") {
+group("T1: Claude Code table → aligned pipe table with header") {
     let input = pad("""
     ⏺ 기간별 상대 지표입니다.
 
@@ -648,17 +648,19 @@ group("T1: Claude Code table — one bullet per row with header names") {
     let expected = """
     ⏺ 기간별 상대 지표입니다.
 
-    • 1일 미만: 서울 2.10 [1.90, 2.30], 부산 1.75 [1.52, 2.01], 제주 1.33 [1.05, 1.68]
-    • 1~7일: 서울 1.20 [1.08, 1.33], 부산 1.10 [0.97, 1.25], 제주 1.02 [0.88, 1.18]
-    • 7일 이상: 서울 1.00, 부산 1.00, 제주 1.00
+    | 기간     | 서울              | 부산              | 제주              |
+    |----------|-------------------|-------------------|-------------------|
+    | 1일 미만 | 2.10 [1.90, 2.30] | 1.75 [1.52, 2.01] | 1.33 [1.05, 1.68] |
+    | 1~7일    | 1.20 [1.08, 1.33] | 1.10 [0.97, 1.25] | 1.02 [0.88, 1.18] |
+    | 7일 이상 | 1.00              | 1.00              | 1.00              |
 
     1일 미만 구간이 세 도시 모두 가장 높습니다.
     """
     let result = cleanClaudeOutput(input)
-    check(result == expected, "table converted, header row dropped, nothing joined")
+    check(result == expected, "table converted, row separators dropped, nothing joined")
 }
 
-group("T2: Wrapped cells merged into one bullet") {
+group("T2: Wrapped cells merged into one row") {
     let input = """
       ┌──────┬───────────────┬───────────┐
       │ 단계 │ 설명          │ 담당      │
@@ -671,13 +673,15 @@ group("T2: Wrapped cells merged into one bullet") {
       └──────┴───────────────┴───────────┘
     """
     let expected = """
-    • 수집: 설명 원본 데이터를 모으는 단계, 담당 모듈 collector
-    • 정렬: 설명 점수로 정렬, 담당 모듈 ranker
+    | 단계 | 설명                      | 담당 모듈 |
+    |------|---------------------------|-----------|
+    | 수집 | 원본 데이터를 모으는 단계 | collector |
+    | 정렬 | 점수로 정렬               | ranker    |
     """
-    check(cleanClaudeOutput(input) == expected, "multi-line cells and header merged")
+    check(cleanClaudeOutput(input) == expected, "multi-line cells and header merged, columns re-padded")
 }
 
-group("T3: Two-column table → no header name") {
+group("T3: Two-column table") {
     let input = """
       ┌──────┬───────┐
       │ 이름 │ 값    │
@@ -687,7 +691,13 @@ group("T3: Two-column table → no header name") {
       │ 지연 │ 120ms │
       └──────┴───────┘
     """
-    check(cleanClaudeOutput(input) == "• a: b\n• 지연: 120ms", "• a: b")
+    let expected = """
+    | 이름 | 값    |
+    |------|-------|
+    | a    | b     |
+    | 지연 | 120ms |
+    """
+    check(cleanClaudeOutput(input) == expected, "two-column pipe table")
 }
 
 group("T4: Welcome-style frames stay unchanged") {
@@ -751,13 +761,15 @@ group("T6: Path C — table converted, other lines byte-for-byte") {
     This paragraph line is long enough that unwrapping would join it with the
     next line if Path A or Path B had matched, so it must stay exactly as is.
 
-    • p50: before 12ms, after 9ms
-    • p99: before 80ms, after 41ms
+    | name | before | after |
+    |------|--------|-------|
+    | p50  | 12ms   | 9ms   |
+    | p99  | 80ms   | 41ms  |
     """ + "\n  indented line with trailing spaces   "
     check(cleanClaudeOutput(input) == expected, "only the table changed")
 }
 
-group("T7: Header separator only → one bullet per data line") {
+group("T7: Header separator only → one row per data line") {
     let input = """
       ┌─────────┬──────┬──────┐
       │ model   │ AUC  │ loss │
@@ -768,14 +780,16 @@ group("T7: Header separator only → one bullet per data line") {
       └─────────┴──────┴──────┘
     """
     let expected = """
-    • model-a: AUC 0.71, loss 0.42
-    • model-b: AUC 0.73, loss 0.40
-    • model-c: AUC 0.74
+    | model   | AUC  | loss |
+    |---------|------|------|
+    | model-a | 0.71 | 0.42 |
+    | model-b | 0.73 | 0.40 |
+    | model-c | 0.74 |      |
     """
-    check(cleanClaudeOutput(input) == expected, "each data line is a row, empty cell skipped")
+    check(cleanClaudeOutput(input) == expected, "each data line is a row, empty cell kept")
 }
 
-group("T8: Long bullets are not joined by unwrap") {
+group("T8: Long table lines are not joined by unwrap") {
     let input = pad("""
       아래 표는 세 모델의 오프라인 지표와 온라인 지표를 함께 정리한 결과이며 각 값은 7일 평균입니다.
       ┌─────────┬───────────────────────────┬──────────────────────────┐
@@ -789,16 +803,18 @@ group("T8: Long bullets are not joined by unwrap") {
     """)
     let expected = """
     아래 표는 세 모델의 오프라인 지표와 온라인 지표를 함께 정리한 결과이며 각 값은 7일 평균입니다.
-    • model-a: 오프라인 AUC 0.712, logloss 0.4213, 온라인 지연 120ms, 오류율 0.84%
-    • model-b: 오프라인 AUC 0.731, logloss 0.4011, 온라인 지연 98ms, 오류율 0.61%
+    | 모델    | 오프라인                  | 온라인                   |
+    |---------|---------------------------|--------------------------|
+    | model-a | AUC 0.712, logloss 0.4213 | 지연 120ms, 오류율 0.84% |
+    | model-b | AUC 0.731, logloss 0.4011 | 지연 98ms, 오류율 0.61%  |
     model-b 가 두 지표 모두 앞서므로 다음 주부터 model-b 를 기본 모델로 쓰는 것을 제안합니다.
     """
-    let bullets = expected.components(separatedBy: "\n").filter { $0.hasPrefix("• ") }
-    check(bullets.allSatisfy { displayWidth($0) >= 64 }, "bullets exceed the unwrap threshold")
-    check(cleanClaudeOutput(input) == expected, "bullets and surrounding lines stay separate")
+    let rows = expected.components(separatedBy: "\n").filter { $0.hasPrefix("| model") }
+    check(rows.allSatisfy { displayWidth($0) >= 64 }, "table lines exceed the unwrap threshold")
+    check(cleanClaudeOutput(input) == expected, "table and surrounding lines stay separate")
 }
 
-group("T9: Copy starting mid-table → no header") {
+group("T9: Copy starting mid-table → rows only, no header") {
     let input = """
       ├──────────┼───────────────────┼───────────────────┼───────────────────┤
       │ 1일 미만 │ 2.10 [1.90, 2.30] │ 1.75 [1.52, 2.01] │ 1.33 [1.05, 1.68] │
@@ -807,10 +823,29 @@ group("T9: Copy starting mid-table → no header") {
       └──────────┴───────────────────┴───────────────────┴───────────────────┘
     """
     let expected = """
-    • 1일 미만: 2.10 [1.90, 2.30], 1.75 [1.52, 2.01], 1.33 [1.05, 1.68]
-    • 7일 이상: 1.00, 1.00, 1.00
+    | 1일 미만 | 2.10 [1.90, 2.30] | 1.75 [1.52, 2.01] | 1.33 [1.05, 1.68] |
+    | 7일 이상 | 1.00              | 1.00              | 1.00              |
     """
     check(cleanClaudeOutput(input) == expected, "data rows not used as header")
+}
+
+group("T10: Pipe in a cell is escaped, narrow columns padded to 3") {
+    let input = """
+    ┌───┬─────────┐
+    │ k │ v       │
+    ├───┼─────────┤
+    │ a │ x|y     │
+    ├───┼─────────┤
+    │ b │ 한|글   │
+    └───┴─────────┘
+    """
+    let expected = """
+    | k   | v      |
+    |-----|--------|
+    | a   | x\\|y   |
+    | b   | 한\\|글 |
+    """
+    check(cleanClaudeOutput(input) == expected, "escaped pipe and min width 3")
 }
 
 // MARK: - Results

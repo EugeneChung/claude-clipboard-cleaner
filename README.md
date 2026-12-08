@@ -31,7 +31,7 @@ Launch the app — it sits in your menu bar as **⌘C**. That's it.
 - **Trailing space padding** — terminal copy pads lines to fixed width with spaces. If 50%+ of lines have ≥3 trailing spaces, it strips them.
 - **Leading 2-space pattern** — Claude response text uses consistent 2-space indent. If 60%+ of lines match, it strips the indent.
 
-**Box-drawing tables** become one bullet line per row, so they paste cleanly into chat apps where column alignment breaks (Slack, especially with CJK text):
+**Box-drawing tables** become markdown pipe tables with aligned columns, so the same copy reads as a table in plain text, renders as a table in markdown (GitHub, Notion, Obsidian), and lines up in a Slack code block:
 
 ```
 ┌────────┬────────┬───────┐
@@ -44,14 +44,18 @@ Launch the app — it sits in your menu bar as **⌘C**. That's it.
 ```
 
 ```
-• p50: before 12ms, after 9ms
-• p99: before 80ms, after 41ms
+| metric | before | after |
+|--------|--------|-------|
+| p50    | 12ms   | 9ms   |
+| p99    | 80ms   | 41ms  |
 ```
 
-- Header names label each value; a 2-column table becomes `• key: value`
+- Columns are padded by display width (CJK = 2 columns); `|` inside a cell becomes `\|`
 - Cells wrapped onto several lines are merged back into one row
+- A copy that starts mid-table has no header row, so only the row lines are emitted
 - Single-column frames such as the welcome box, and tables inside ``` code blocks, are left unchanged
 - Tables are converted even when neither detection path matches; the rest of the text is then left as copied
+- Slack does not render pasted pipe tables; open a code block (```) in the composer before pasting to keep the columns aligned
 
 ## Build from source
 
