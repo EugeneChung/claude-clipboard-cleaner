@@ -2,6 +2,8 @@
 
 macOS MenuBar app that automatically cleans Claude Code terminal output when you copy it.
 
+Fork of [esc5221/claude-clipboard-cleaner](https://github.com/esc5221/claude-clipboard-cleaner) that also converts box-drawing tables to markdown pipe tables.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png">
   <img src="docs/demo-light.png" alt="Demo">
@@ -11,11 +13,13 @@ When you copy text from Claude Code's terminal, it comes with trailing space pad
 
 ## Install
 
-```bash
-brew install --cask esc5221/tap/claude-clipboard-cleaner
-```
+Download the DMG from [Releases](https://github.com/EugeneChung/claude-clipboard-cleaner/releases) and drag the app to `/Applications`.
 
-Or download the DMG from [Releases](https://github.com/esc5221/claude-clipboard-cleaner/releases).
+The DMG is ad-hoc signed, not notarized, so macOS blocks the first launch. Clear the quarantine flag once:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Claude Clipboard Cleaner.app"
+```
 
 ## Usage
 
@@ -60,7 +64,7 @@ Launch the app — it sits in your menu bar as **⌘C**. That's it.
 ## Build from source
 
 ```bash
-git clone https://github.com/esc5221/claude-clipboard-cleaner.git
+git clone https://github.com/EugeneChung/claude-clipboard-cleaner.git
 cd claude-clipboard-cleaner
 ./build.sh
 open "build/Claude Clipboard Cleaner.app"
