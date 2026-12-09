@@ -124,7 +124,7 @@ class ClipboardCleaner: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openGitHub() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/esc5221/claude-clipboard-cleaner")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/EugeneChung/claude-clipboard-cleaner")!)
     }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
